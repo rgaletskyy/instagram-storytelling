@@ -100,7 +100,7 @@ afterwards, or the API, webhook and sync run as `hd-mcp` too.
 ## Story webhook
 
 Needs `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN`, `META_ACCESS_TOKEN` and
-`FACEBOOK_PAGE_ID` in `.env`. It writes to the real BigQuery table.
+`INSTAGRAM_USER_ID` in `.env`. It writes to the real BigQuery table.
 
 ```bash
 uv run uvicorn webhook.app:create_app --factory --port 8081 --reload
@@ -114,7 +114,7 @@ Meta reaches only public URLs; for real notifications use the deployed
 
 ## Insights sync
 
-Needs `META_ACCESS_TOKEN` and `FACEBOOK_PAGE_ID` in `.env`. It writes to the
+Needs `META_ACCESS_TOKEN` and `INSTAGRAM_USER_ID` in `.env`. It writes to the
 real BigQuery table.
 
 ```bash
@@ -125,7 +125,7 @@ uv run insights-sync --csv specs/meta/posts/*.csv --types FEED,REELS   # load Bu
 
 ## Messaging sync
 
-Needs `META_ACCESS_TOKEN`, `FACEBOOK_PAGE_ID`, `GEMINI_API_KEY` and
+Needs `META_ACCESS_TOKEN`, `INSTAGRAM_USER_ID`, `GEMINI_API_KEY` and
 `GOOGLE_CLOUD_PROJECT` in `.env`. It writes to the real Firestore collections
 `instagram_messages` and `instagram_comments`.
 

@@ -1,12 +1,13 @@
 """Instagram media, their insights and comments, and direct messages, from Meta's Graph API.
 
-The Instagram API with Facebook Login: host graph.facebook.com, an Instagram
-professional account linked to a Facebook Page, and a long-lived user token
-with instagram_basic, instagram_manage_insights and pages_read_engagement. It
-covers more insights than the Instagram Login path (graph.instagram.com).
-Comments need nothing more; direct messages need instagram_manage_messages
-and a user with the Messages task on the Page, and are read with the Page's
-own token, which the user token fetches.
+The Instagram API with Unified Login: host graph.facebook.com, the Instagram
+professional account addressed by its id (INSTAGRAM_USER_ID), no Facebook
+Page, and a Business Integration System User token, issued by the app's
+Facebook Login for Business configuration and owned by the business
+portfolio rather than a person. It needs instagram_basic and
+instagram_manage_insights; instagram_manage_comments for comment authors
+(without it a comment comes back with no username); instagram_manage_messages
+for direct messages, read from the account's own conversations.
 
 What the API does that callers should know:
 - A story and its insights exist for 24 hours only; read them before then.
@@ -32,7 +33,6 @@ ACCESS_TOKEN_ENV = "META_ACCESS_TOKEN"
 # Either names the account: the Instagram user id itself, or the Facebook
 # Page it is linked to.
 INSTAGRAM_USER_ID_ENV = "INSTAGRAM_USER_ID"
-FACEBOOK_PAGE_ID_ENV = "FACEBOOK_PAGE_ID"
 TIMEOUT = 30.0
 PAGE_SIZE = 50
 
@@ -154,30 +154,18 @@ class InstagramMetaClient:
         http: httpx.AsyncClient | None = None,
         access_token: str | None = None,
         instagram_user_id: str | None = None,
-        facebook_page_id: str | None = None,
         graph_version: str | None = None,
     ) -> None:
         self._http = http or httpx.AsyncClient(timeout=TIMEOUT)
         self._token = access_token or os.environ.get(ACCESS_TOKEN_ENV, "")
         self._user_id = instagram_user_id or os.environ.get(INSTAGRAM_USER_ID_ENV) or None
-        self._page_id = facebook_page_id or os.environ.get(FACEBOOK_PAGE_ID_ENV) or None
-        self._page_token: str | None = None
         version = graph_version or os.environ.get(GRAPH_VERSION_ENV) or GRAPH_VERSION
         self._base = f"https://graph.facebook.com/{version}"
 
     async def instagram_user_id(self) -> str:
-        """The Instagram account's id, looked up from the Facebook Page if not given."""
-        if self._user_id:
-            return self._user_id
-        if not self._page_id:
-            raise MetaApiError(f"set {INSTAGRAM_USER_ID_ENV} or {FACEBOOK_PAGE_ID_ENV}")
-        page = await self._get(self._page_id, fields="instagram_business_account")
-        account = page.get("instagram_business_account") or {}
-        if not account.get("id"):
-            raise MetaApiError(
-                f"Facebook Page {self._page_id} has no linked Instagram professional account"
-            )
-        self._user_id = account["id"]
+        """The Instagram professional account's id."""
+        if not self._user_id:
+            raise MetaApiError(f"{INSTAGRAM_USER_ID_ENV} is not set")
         return self._user_id
 
     async def list_media(self, since: datetime | None = None) -> list[InstagramMedia]:
@@ -241,18 +229,6 @@ class InstagramMetaClient:
         # The API does not promise an order, so every comment is read and filtered.
         return [c for c in comments if since is None or c.timestamp >= since]
 
-    async def page_access_token(self) -> str:
-        """The Facebook Page's own token, which the messaging endpoints require."""
-        if self._page_token:
-            return self._page_token
-        if not self._page_id:
-            raise MetaApiError(f"set {FACEBOOK_PAGE_ID_ENV}: messages are read through the Page")
-        page = await self._get(self._page_id, fields="access_token")
-        if not page.get("access_token"):
-            raise MetaApiError(f"no access token for Facebook Page {self._page_id}")
-        self._page_token = page["access_token"]
-        return self._page_token
-
     async def list_messages(self, since: datetime) -> list[DirectMessage]:
         """Direct messages sent or received from `since` on, over every conversation.
 
@@ -260,12 +236,10 @@ class InstagramMetaClient:
         first and their messages newest first, so each list stops at the first
         one older than `since`.
         """
-        token = await self.page_access_token()
         account = await self.instagram_user_id()
         threads = {}
         async for conversation in self._paged(
-            f"{self._page_id}/conversations",
-            bearer=token,
+            f"{account}/conversations",
             platform="instagram",
             fields=CONVERSATION_FIELDS,
             limit=PAGE_SIZE,
@@ -282,7 +256,7 @@ class InstagramMetaClient:
             found = []
             async with gate:
                 async for item in self._paged(
-                    f"{conversation}/messages", bearer=token, fields=MESSAGE_FIELDS, limit=PAGE_SIZE
+                    f"{conversation}/messages", fields=MESSAGE_FIELDS, limit=PAGE_SIZE
                 ):
                     created = datetime.fromisoformat(item["created_time"])
                     if created < since:
@@ -306,8 +280,8 @@ class InstagramMetaClient:
         """One post, reel or story by its id."""
         return _media(await self._get(media_id, fields=MEDIA_FIELDS))
 
-    async def _get(self, path_or_url: str, bearer: str | None = None, **params) -> dict:
-        """GET with the user token, or with `bearer` (the Page's token) when given."""
+    async def _get(self, path_or_url: str, **params) -> dict:
+        """GET with the access token."""
         url = path_or_url if path_or_url.startswith("https://") else f"{self._base}/{path_or_url}"
         if not self._token:
             raise MetaApiError(f"{ACCESS_TOKEN_ENV} is not set")
@@ -316,7 +290,7 @@ class InstagramMetaClient:
             response = await self._http.get(
                 url,
                 params=params or None,
-                headers={"Authorization": f"Bearer {bearer or self._token}"},
+                headers={"Authorization": f"Bearer {self._token}"},
             )
         except httpx.HTTPError as exc:
             raise MetaApiError(f"the Graph API could not be reached: {exc}") from exc
@@ -332,8 +306,8 @@ class InstagramMetaClient:
             )
         return body
 
-    async def _paged(self, path: str, bearer: str | None = None, **params) -> AsyncIterator[dict]:
-        body = await self._get_page(path, bearer, **params)
+    async def _paged(self, path: str, **params) -> AsyncIterator[dict]:
+        body = await self._get_page(path, **params)
         while True:
             for item in body.get("data", []):
                 yield item
@@ -341,9 +315,9 @@ class InstagramMetaClient:
             next_url = body.get("paging", {}).get("next")
             if not next_url:
                 return
-            body = await self._get_page(next_url, bearer)
+            body = await self._get_page(next_url)
 
-    async def _get_page(self, path_or_url: str, bearer: str | None = None, **params) -> dict:
+    async def _get_page(self, path_or_url: str, **params) -> dict:
         """`_get`, asking for half as many items while Graph says the page is too big.
 
         Deep in a long history -- years of conversations with their
@@ -351,7 +325,7 @@ class InstagramMetaClient:
         """
         while True:
             try:
-                return await self._get(path_or_url, bearer, **params)
+                return await self._get(path_or_url, **params)
             except MetaApiError as exc:
                 limit = int(params.get("limit") or httpx.URL(path_or_url).params.get("limit") or 0)
                 if TOO_MUCH_DATA not in str(exc) or limit <= 1:

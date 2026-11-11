@@ -36,7 +36,6 @@ def _client(handler):
         http,
         access_token="user-token",
         instagram_user_id="shop-ig",
-        facebook_page_id="page",
         graph_version="v23.0",
     )
 
@@ -62,15 +61,13 @@ async def test_comments_and_their_replies_are_read_and_old_ones_dropped():
     ]
 
 
-async def test_messages_are_read_with_the_page_token_and_stop_at_the_window():
+async def test_messages_are_read_from_the_account_and_stop_at_the_window():
     seen = []
 
     def handler(request):
         seen.append((request.url.path, request.headers["authorization"]))
         path = request.url.path
-        if path == "/v23.0/page":
-            return httpx.Response(200, json={"access_token": "page-token"})
-        if path == "/v23.0/page/conversations":
+        if path == "/v23.0/shop-ig/conversations":
             assert request.url.params["platform"] == "instagram"
             return httpx.Response(200, json={"data": [
                 {"id": "t1", "updated_time": "2026-10-20T10:00:00+0000",
@@ -91,9 +88,9 @@ async def test_messages_are_read_with_the_page_token_and_stop_at_the_window():
         ("x2", "anna", "healthydoggo"),
         ("x1", "anna", "anna"),
     ]
-    assert seen[0] == ("/v23.0/page", "Bearer user-token")
-    assert all(auth == "Bearer page-token" for _, auth in seen[1:])
-    assert ("/v23.0/t0/messages", "Bearer page-token") not in seen
+    # One token for everything, no Page in between.
+    assert {auth for _, auth in seen} == {"Bearer user-token"}
+    assert ("/v23.0/t0/messages", "Bearer user-token") not in seen
 
 
 async def test_a_page_graph_finds_too_big_is_asked_for_again_smaller():
@@ -116,17 +113,6 @@ async def test_a_page_graph_finds_too_big_is_asked_for_again_smaller():
 
     assert [c.id for c in comments] == ["c1", "c2"]
     assert limits == ["50", "50", "25"]
-
-
-async def test_messages_need_the_facebook_page(monkeypatch):
-    monkeypatch.delenv("FACEBOOK_PAGE_ID", raising=False)
-    client = InstagramMetaClient(
-        httpx.AsyncClient(transport=httpx.MockTransport(lambda r: pytest.fail("sent"))),
-        access_token="t",
-        instagram_user_id="shop-ig",
-    )
-    with pytest.raises(MetaApiError, match="FACEBOOK_PAGE_ID"):
-        await client.list_messages(SINCE)
 
 
 # --- Sync ------------------------------------------------------------------------

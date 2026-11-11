@@ -104,8 +104,8 @@ Media fields: `id`, `timestamp`, `media_type` → `mediaType`, `media_product_ty
 
 | Variable | Used by | |
 |---|---|---|
-| `META_ACCESS_TOKEN` | sync, webhook | long-lived token with `instagram_basic`, `instagram_manage_insights`, `pages_read_engagement` |
-| `INSTAGRAM_USER_ID` or `FACEBOOK_PAGE_ID` | sync, webhook | the Instagram account, or the Page it is linked to |
+| `META_ACCESS_TOKEN` | sync, webhook | Unified Login system user token with `instagram_basic`, `instagram_manage_insights` (and `instagram_manage_comments`, `instagram_manage_messages` for messaging-sync) |
+| `INSTAGRAM_USER_ID` | sync, webhook | the Instagram professional account |
 | `META_GRAPH_VERSION` | sync, webhook | Graph API version, `v23.0` by default |
 | `META_APP_SECRET` | webhook | required; checks Meta's signatures |
 | `META_WEBHOOK_VERIFY_TOKEN` | webhook | required; the Verify Token set in the App Dashboard |

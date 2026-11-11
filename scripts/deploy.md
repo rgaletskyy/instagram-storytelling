@@ -38,8 +38,8 @@ WEBHOOK_URL=https://hd-webhook-801813292191.europe-central2.run.app
 GOOGLE_CLIENT_ID=801813292191-a1p5sbr8t96cf6q692sj0rskbe11h7u1.apps.googleusercontent.com
 # Emails allowed in, comma-separated; the same list on the API, portal and MCP.
 ALLOWED_USERS="<a@example.com,b@example.com>"
-# The Facebook Page linked to the Instagram account.
-FACEBOOK_PAGE_ID=104256582042248
+# The Instagram professional account (healthydoggo.ua) the Graph API is called for.
+INSTAGRAM_USER_ID=17841446602224944
 
 API_SA=hd-api@$PROJECT.iam.gserviceaccount.com
 PORTAL_SA=hd-portal@$PROJECT.iam.gserviceaccount.com
@@ -254,9 +254,13 @@ for sa in $API_SA $SYNC_SA $WEBHOOK_SA; do
 done
 ```
 
-**Meta access token** (once; how to get one: a system user token from Meta
-Business Suite, with `instagram_basic`, `instagram_manage_insights`,
-`pages_read_engagement`, `pages_show_list`, `business_management`):
+**Meta access token** (once): the Instagram API with Unified Login. In the
+app's dashboard, the Facebook Login for Business configuration (its
+configuration ID is what the login link carries) asks for `instagram_basic`,
+`instagram_manage_insights`, `instagram_manage_comments` and
+`instagram_manage_messages`; logging in with it issues a Business Integration
+System User token, owned by the business portfolio, not by a person. No
+Facebook Page is involved: calls go to `INSTAGRAM_USER_ID`.
 
 ```bash
 read -rs S && printf %s "$S" | gcloud secrets create meta-access-token --data-file=- && unset S
@@ -283,7 +287,7 @@ Deploy, from the repo root. It reads feed posts, reels and ads of the last
 ```bash
 gcloud run jobs deploy insights-sync --source . \
   --service-account=$SYNC_SA --command=insights-sync --max-retries=1 --task-timeout=30m \
-  --set-env-vars=FACEBOOK_PAGE_ID=$FACEBOOK_PAGE_ID \
+  --set-env-vars=INSTAGRAM_USER_ID=$INSTAGRAM_USER_ID \
   --set-secrets=META_ACCESS_TOKEN=meta-access-token:latest
 ```
 
@@ -325,7 +329,7 @@ signed with the app secret are accepted.
 gcloud run deploy hd-webhook --source . \
   --service-account=$WEBHOOK_SA --allow-unauthenticated --max-instances=2 \
   --command=uvicorn --args=webhook.app:create_app,--factory,--host,0.0.0.0,--port,8080 \
-  --set-env-vars=FACEBOOK_PAGE_ID=$FACEBOOK_PAGE_ID \
+  --set-env-vars=INSTAGRAM_USER_ID=$INSTAGRAM_USER_ID \
   --set-secrets=META_APP_SECRET=meta-app-secret:latest,META_WEBHOOK_VERIFY_TOKEN=meta-webhook-verify-token:latest,META_ACCESS_TOKEN=meta-access-token:latest
 ```
 
@@ -342,13 +346,11 @@ Redeploy: `gcloud run deploy hd-webhook --source .`
 Reads the last three weeks of Instagram direct messages and comments from the
 Graph API, embeds them and stores what is new in `instagram_messages` (the
 RAG collection, one document per conversation and day) and
-`instagram_comments` (one per comment). Messages need a Meta token with
-`instagram_manage_messages`, from a Facebook account with the Messages task on
-the Page (`ANALYZE` alone gets `(#10) The viewer doesn't have permissions to
-view messages`), and "Allow access to messages" on in the Instagram app's
-Connected tools; generate the token after the role is given. A part the token
-cannot read fails on its own and fails the execution, the other part is still
-stored.
+`instagram_comments` (one per comment). Messages need the token's
+`instagram_manage_messages` and "Allow access to messages" on in the Instagram
+app's Connected tools; comment authors need `instagram_manage_comments`. A
+part the token cannot read fails on its own and fails the execution, the
+other part is still stored.
 
 First time: its Firestore access (the knowledge base only) and secrets.
 
@@ -367,7 +369,7 @@ Deploy, from the repo root; it uses the API's image.
 ```bash
 gcloud run jobs deploy messaging-sync --source . \
   --service-account=$MESSAGING_SA --command=messaging-sync --max-retries=1 --task-timeout=30m \
-  --set-env-vars=FACEBOOK_PAGE_ID=$FACEBOOK_PAGE_ID \
+  --set-env-vars=INSTAGRAM_USER_ID=$INSTAGRAM_USER_ID \
   --set-secrets=META_ACCESS_TOKEN=meta-access-token:latest,GEMINI_API_KEY=gemini-api-key:latest
 ```
 

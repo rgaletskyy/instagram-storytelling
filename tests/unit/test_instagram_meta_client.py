@@ -29,27 +29,13 @@ def _media(product="FEED", media_id="m1"):
     return InstagramMedia(media_id, "IMAGE", product, datetime(2026, 10, 1, tzinfo=UTC))
 
 
-async def test_the_instagram_account_is_found_through_the_facebook_page():
-    seen = []
+async def test_the_instagram_account_comes_from_its_setting_and_needs_it(monkeypatch):
+    monkeypatch.delenv("INSTAGRAM_USER_ID", raising=False)
+    never = lambda request: pytest.fail("no request needed")  # noqa: E731
 
-    def handler(request):
-        seen.append(request)
-        return httpx.Response(200, json={"instagram_business_account": {"id": "1784"}, "id": "p1"})
-
-    client = _client(handler, facebook_page_id="p1")
-
-    assert await client.instagram_user_id() == "1784"
-    assert await client.instagram_user_id() == "1784"
-    assert len(seen) == 1
-    assert str(seen[0].url) == f"{BASE}/p1?fields=instagram_business_account"
-    assert seen[0].headers["authorization"] == "Bearer token"
-
-
-async def test_a_page_without_a_linked_instagram_account_is_an_error():
-    client = _client(lambda request: httpx.Response(200, json={"id": "p1"}), facebook_page_id="p1")
-
-    with pytest.raises(MetaApiError, match="no linked Instagram"):
-        await client.instagram_user_id()
+    assert await _client(never, instagram_user_id="1784").instagram_user_id() == "1784"
+    with pytest.raises(MetaApiError, match="INSTAGRAM_USER_ID"):
+        await _client(never).instagram_user_id()
 
 
 async def test_media_follow_pages_and_stop_at_the_first_older_than_since():
