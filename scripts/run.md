@@ -118,7 +118,7 @@ Needs `META_ACCESS_TOKEN` and `INSTAGRAM_USER_ID` in `.env`. It writes to the
 real BigQuery table.
 
 ```bash
-uv run insights-sync                  # feed, reels and ads of the last 30 days
+uv run insights-sync                  # feed, reels and ads of the last 40 days
 uv run insights-sync --days 90
 uv run insights-sync --csv specs/meta/posts/*.csv --types FEED,REELS   # load Business Suite exports
 ```

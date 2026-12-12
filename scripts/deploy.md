@@ -282,7 +282,7 @@ uv run insights-sync --csv specs/meta/posts/*.csv specs/meta/stories/*.csv --typ
 ## 7. Weekly sync: job `insights-sync`
 
 Deploy, from the repo root. It reads feed posts, reels and ads of the last
-30 days from the Graph API and merges them into `organic`.
+40 days from the Graph API and merges them into `organic`.
 
 ```bash
 gcloud run jobs deploy insights-sync --source . \

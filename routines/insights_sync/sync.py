@@ -1,7 +1,7 @@
 """Copies the insights of recent Instagram posts, reels and ads into BigQuery.
 
 Run weekly (specs/instagram-insights-rag.md, "Sync job"): it reads every feed
-post, reel and ad published in the last `--days` days (30 by default), asks
+post, reel and ad published in the last `--days` days (40 by default), asks
 the Graph API for each one's lifetime insights, and merges them into `organic`
 by id, so a post read again gets its newer numbers. Stories are not read here: they
 expire after 24 hours and reach BigQuery through the webhook instead.
@@ -29,7 +29,7 @@ from .rows import organic_row
 
 logger = logging.getLogger(__name__)
 
-DAYS = 30
+DAYS = 40
 # What this job syncs. Stories expire after 24 hours, too soon for a weekly
 # run; they reach BigQuery through the webhook (search-api/src/webhook).
 SYNCED_TYPES = ("FEED", "REELS", "AD")
