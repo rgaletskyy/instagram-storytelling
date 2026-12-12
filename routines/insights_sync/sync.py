@@ -61,13 +61,11 @@ async def sync(
             try:
                 insights = await meta.media_insights(item)
             except MetaApiError as exc:
-                # One post's refusal (e.g. published before the account went
-                # professional) should not cost the others theirs.
+                # One post's refusal (e.g. published before the account went professional) should not cost the others theirs.
                 logger.warning("no insights for %s: %s", item.id, exc)
                 summary.failed += 1
                 return None
         return organic_row(item, insights.metrics)
-
     rows = [row for row in await asyncio.gather(*map(row_of, media)) if row]
     summary.merged = await bigquery.merge_organic(rows)
     return summary
