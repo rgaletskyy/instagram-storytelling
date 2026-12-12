@@ -89,6 +89,7 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "not JSON") from exc
 
+        logger.info("webhook notification", extra={"fields": _shape(payload)})
         rows = []
         for entry in payload.get("entry", []):
             for change in entry.get("changes", []):
@@ -108,6 +109,20 @@ def create_app(
         return {"stored": stored}
 
     return app
+
+
+def _shape(payload: dict) -> dict:
+    """What a notification carries, without its content: the object, each
+    change's field with its value's keys, and any other per-entry keys
+    (messaging events arrive under `messaging`, not `changes`)."""
+    changes, other = [], set()
+    for entry in payload.get("entry", []):
+        for change in entry.get("changes", []):
+            value = change.get("value")
+            keys = sorted(value) if isinstance(value, dict) else []
+            changes.append({"field": change.get("field"), "keys": keys})
+        other.update(k for k in entry if k not in ("changes", "id", "time"))
+    return {"object": payload.get("object"), "changes": changes, "entryKeys": sorted(other)}
 
 
 def _signed(body: bytes, header: str, secret: str) -> bool:

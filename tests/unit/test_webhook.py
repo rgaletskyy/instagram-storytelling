@@ -144,3 +144,19 @@ def test_the_app_refuses_to_start_without_the_app_secret(monkeypatch):
     monkeypatch.setenv(webhook_app.APP_SECRET_ENV, "")
     with pytest.raises(RuntimeError, match=webhook_app.APP_SECRET_ENV):
         webhook_app.create_app(_BigQuery(), _Meta())
+
+
+def test_a_notification_is_logged_by_its_shape_not_its_content():
+    payload = {
+        "object": "instagram",
+        "entry": [
+            {"id": "1", "time": 2, "changes": [{"field": "story_insights", "value": {"media_id": "s1", "reach": 5}}]},
+            {"id": "1", "time": 3, "messaging": [{"message": {"text": "secret"}}]},
+        ],
+    }  # fmt: skip
+
+    assert webhook_app._shape(payload) == {
+        "object": "instagram",
+        "changes": [{"field": "story_insights", "keys": ["media_id", "reach"]}],
+        "entryKeys": ["messaging"],
+    }
