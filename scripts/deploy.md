@@ -282,7 +282,7 @@ uv run insights-sync --csv specs/meta/posts/*.csv specs/meta/stories/*.csv --typ
 ## 7. Weekly sync: job `insights-sync`
 
 Deploy, from the repo root. It reads feed posts, reels and ads of the last
-40 days from the Graph API and merges them into `organic`.
+30 days from the Graph API and merges them into `organic`.
 
 ```bash
 gcloud run jobs deploy insights-sync --source . \
@@ -291,14 +291,14 @@ gcloud run jobs deploy insights-sync --source . \
   --set-secrets=META_ACCESS_TOKEN=meta-access-token:latest
 ```
 
-First time: the schedule, every Sunday at 00:00 Kyiv time.
+First time: the schedule, every Monday at 00:00 UTC.
 
 ```bash
 gcloud run jobs add-iam-policy-binding insights-sync \
   --member=serviceAccount:$SYNC_SA --role=roles/run.invoker
 
-gcloud scheduler jobs create http insights-sync-weekly --location=$REGION \
-  --schedule="0 0 * * 0" --time-zone=Europe/Kyiv --http-method=POST \
+gcloud scheduler jobs create http insights-sync-scheduler-trigger --location=$REGION \
+  --schedule="0 0 * * 1" --time-zone=Etc/UTC --http-method=POST \
   --uri="https://run.googleapis.com/v2/projects/$PROJECT/locations/$REGION/jobs/insights-sync:run" \
   --oauth-service-account-email=$SYNC_SA \
   --oauth-token-scope=https://www.googleapis.com/auth/cloud-platform

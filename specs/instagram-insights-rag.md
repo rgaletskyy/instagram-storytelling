@@ -56,7 +56,7 @@ Metrics are lifetime values. A metric the API returns no value for is stored as 
 
 ## Sync job
 
-Purpose of sync job is to fetch data using meta graph api and store it in bigquery. Job runs once per week, every Sunday at 00:00 Europe/Kyiv, and syncs only media product types FEED, REELS and AD.
+Purpose of sync job is to fetch data using meta graph api and store it in bigquery. Job runs once per week, every Monday at 00:00 UTC, and syncs only media product types FEED, REELS and AD.
 Each sync fetches content within [now - 30d, now] time period. 
 For stories, which expire every 24h, sync will be done via callback on a public webhook endpoint (see Story webhook).
 
