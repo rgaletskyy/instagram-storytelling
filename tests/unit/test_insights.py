@@ -82,14 +82,14 @@ class _BigQuery:
         return self.rows
 
 
-async def test_the_sync_merges_the_last_30_days_of_feed_reels_and_ads_and_skips_refusals():
+async def test_the_sync_merges_the_last_40_days_of_feed_reels_and_ads_and_skips_refusals():
     meta = _Meta([_media("a"), _media("b", "REELS"), _media("ad", "AD"), _media("s", "STORY"),
                   _media("x", "UNKNOWN"), _media("old")], refused={"old"})  # fmt: skip
     bigquery = _BigQuery()
 
     summary = await sync(meta, bigquery, now=NOW)
 
-    assert meta.since == datetime(2026, 9, 17, 12, tzinfo=UTC)
+    assert meta.since == datetime(2026, 9, 7, 12, tzinfo=UTC)
     assert [row["id"] for row in bigquery.merged] == ["a", "b", "ad"]
     assert bigquery.merged[0]["views"] == 10
     assert (summary.merged, summary.failed) == (3, 1)
